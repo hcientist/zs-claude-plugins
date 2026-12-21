@@ -17,11 +17,24 @@ server.ts (MCP, one per session) ── long-polls the proxy, injects <channel s
 
 - **Access**: `MATRIX_ALLOWED_USERS` (comma-separated MXIDs). Everyone else is
   ignored silently, and room invites from them are declined.
+- **Modes** (per room; `MATRIX_DEFAULT_MODE`, default `zamua`):
+  - `zamua`: behaves like the telegram-topics plugin. One long conversation per
+    room, `--resume`d across restarts, run from `MATRIX_SPAWN_DIR` (home), on
+    `MATRIX_MODEL` (default `opus`) with `ultracode`, stopped after
+    `MATRIX_IDLE_REAP_HOURS` of pane inactivity and at the nightly restart
+    (`MATRIX_NIGHTLY_RESTART_HOUR`, default 4).
+  - `laura`: the room is a [LAURA](https://github.com/mathgrrl/LAURA-agents)
+    agent in `MATRIX_LAURA_DIR` (default `~/laura`). Each chat starts with
+    `/grounding @NAME`, and the proxy runs `/handoff` before stopping it, so
+    the next chat starts fresh from the agent's docs.
+  - Both: a usage-limit stall (StopFailure hook) resumes the room on
+    `MATRIX_MODEL_FALLBACK` (default `sonnet`) until the limit resets; other API
+    errors post a notice; a session that dies without being stopped is
+    respawned (up to 3 tries).
 - **Rooms**: `!new <name>` creates an unencrypted room inside a private Space
   ("Claude") and invites the allowed users. Encrypted rooms aren't supported yet.
-- **Commands**: `!ping`, `!rooms`, `!status`, `!sleep`.
-- **Sessions**: spawned on a room's first message, resumed by Claude session id
-  afterwards, reaped after `MATRIX_IDLE_REAP_HOURS` (default 6) idle.
+- **Commands**: `!new`, `!zamua`, `!laura`, `!mode zamua|laura`, `!status`, `!sleep`, `!rooms`, `!ping`, `!help`; in laura rooms also `!handoff`, `!savepoint`, `!todo`, `!doc-sweep`, `!create-agent`.
+- **Sessions**: spawned on a room's first message.
 - **Reply guard**: `hooks/stop-reply-guard.py` (Stop hook via
   `override-settings.json`) nudges a turn that never called `reply`.
 
@@ -38,7 +51,9 @@ server.ts (MCP, one per session) ── long-polls the proxy, injects <channel s
    MATRIX_ALLOWED_USERS=@you:example.org
    ```
    Optional: `MATRIX_PROXY_PORT`, `MATRIX_SPAWN_DIR`, `MATRIX_IDLE_REAP_HOURS`,
-   `MATRIX_MODEL`, `MATRIX_SPACE_NAME`.
+   `MATRIX_DEFAULT_MODE`, `MATRIX_MODEL`, `MATRIX_MODEL_FALLBACK`,
+   `MATRIX_FALLBACK_PROBE_MINUTES`, `MATRIX_ULTRACODE`, `MATRIX_NIGHTLY_RESTART_HOUR`,
+   `MATRIX_LAURA_DIR`, `MATRIX_LAURA_MODEL`, `MATRIX_SPACE_NAME`.
 3. Run `bun proxy.ts` in `proxy/` (a systemd user unit with `KillMode=process`
    so a restart never kills the room sessions), then invite the bot to a room
    or send `!new <name>` to it.

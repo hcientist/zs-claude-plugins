@@ -1,5 +1,5 @@
 {
-  "_comment": "Passed via --settings by scripts/launch-room.sh. The Stop hook (hooks/stop-reply-guard.py, path in $MX_HOOK) blocks a turn that answered a Matrix message without calling the reply tool, once per turn.",
+  "_comment": "Passed via --settings by scripts/launch-room.sh. The Stop hook (hooks/stop-reply-guard.py, path in $MX_HOOK) blocks a turn that answered a Matrix message without calling the reply tool, once per turn. The StopFailure hook (hooks/rate-limit-failover.py, $MX_FAILOVER_HOOK) reports a usage-limit stall to the proxy, which resumes the room on the fallback model, and posts a notice for other API errors.",
   "permissions": {
     "allow": [
       "mcp__plugin_matrix_matrix__reply",
@@ -10,6 +10,7 @@
     ]
   },
   "hooks": {
-    "Stop": [{ "hooks": [{ "type": "command", "command": "python3 \"$MX_HOOK\"" }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "python3 \"$MX_HOOK\"" }] }],
+    "StopFailure": [{ "hooks": [{ "type": "command", "command": "python3 \"$MX_FAILOVER_HOOK\"" }] }]
   }
 }

@@ -11,8 +11,9 @@ export PATH="$HOME/.bun/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 : "${MX_PLUGIN_DIR:?}" "${MX_KICKOFF:?}" "${MX_CLAUDE_SESSION_ID:?}"
 : "${MX_RESUME:=}" "${MX_MODEL:=}" "${MCP_TIMEOUT:=180000}"
 
-MX_SETTINGS="$MX_PLUGIN_DIR/override-settings.json"
+MX_SETTINGS="${MX_SETTINGS:-$MX_PLUGIN_DIR/override-settings.json}"
 MX_HOOK="$MX_PLUGIN_DIR/hooks/stop-reply-guard.py"
+MX_FAILOVER_HOOK="$MX_PLUGIN_DIR/hooks/rate-limit-failover.py"
 MX_CLAUDE_BIN=$(command -v claude) || { echo "matrix-rooms: claude not on PATH" >&2; exit 1; }
 
 # A pruned transcript makes --resume fail; start fresh instead.
@@ -39,19 +40,19 @@ PANE_CMD='set -- --plugin-dir "$MX_PLUGIN_DIR" \
 
 tmux new-session -d -s "$MX_SESSION" -c "$MX_SPAWN_DIR" \
   -e PATH="$PATH" -e MCP_TIMEOUT="$MCP_TIMEOUT" \
-  -e MX_PLUGIN_DIR="$MX_PLUGIN_DIR" -e MX_SETTINGS="$MX_SETTINGS" -e MX_HOOK="$MX_HOOK" \
+  -e MX_PLUGIN_DIR="$MX_PLUGIN_DIR" -e MX_SETTINGS="$MX_SETTINGS" -e MX_HOOK="$MX_HOOK" -e MX_FAILOVER_HOOK="$MX_FAILOVER_HOOK" \
   -e MX_CLAUDE_BIN="$MX_CLAUDE_BIN" -e MX_MODEL="$MX_MODEL" -e MX_KICKOFF="$MX_KICKOFF" \
   -e MX_CLAUDE_SESSION_ID="$MX_CLAUDE_SESSION_ID" -e MX_RESUME="$MX_RESUME" \
   -e MATRIX_ROOM_ID="$MATRIX_ROOM_ID" -e MATRIX_PROXY_URL="$MATRIX_PROXY_URL" \
   "$PANE_CMD"
 
-# Answer the two startup dialogs: folder trust ("No, exit" is pre-selected, so
+# Answer the two startup dialogs: folder trust (old wording | 2.1.3xx "Trust this folder?") ("No, exit" is pre-selected, so
 # Down until "Yes" is highlighted, then Enter) and the dev-channels warning.
 (
   for _ in $(seq 1 240); do
     tmux has-session -t "=$MX_SESSION" 2>/dev/null || break
     t=$(tmux capture-pane -t "$MX_SESSION" -p 2>/dev/null | tr -d ' \t\n')
-    if printf '%s' "$t" | grep -q 'Isthisaprojectyoucreatedoroneyoutrust'; then
+    if printf '%s' "$t" | grep -qE 'Isthisaprojectyoucreatedoroneyoutrust|Filesherecanruncodewithoutasking'; then
       if printf '%s' "$t" | grep -qF '❯Yes,Itrustthisfolder'; then tmux send-keys -t "$MX_SESSION" Enter; sleep 1.5
       else tmux send-keys -t "$MX_SESSION" Down; sleep 0.5; fi
       continue
